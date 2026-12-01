@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { apply, normalizeConfig } from '../lib/index.js'
+import { apply, engineStatus, normalizeConfig, readinessFor } from '../lib/index.js'
 
 /** 最小 ctx 桩：只提供插件真正用到的两个服务入口。 */
 function makeCtx() {
@@ -65,4 +65,25 @@ test('provider rejects audio that is not a WAV', async () => {
     () => captured.provider.transcribe({ audio: new Uint8Array([1, 2, 3, 4]), language: 'zh' }),
     /asr-fusion:/,
   )
+})
+
+test('readiness accepts a single usable engine instead of demanding two', () => {
+  const engines = [{ id: 'whisper', kind: 'whisper' }, { id: 'sv', kind: 'sensevoice' }]
+  // 只有 whisper 可用：仍然就绪，转写会退化为单引擎直出
+  assert.deepEqual(readinessFor(engines, { whisper: true, sensevoice: false }), { phase: 'ready' })
+  assert.deepEqual(readinessFor([{ id: 'cloud', kind: 'openai' }], {}), { phase: 'ready' })
+})
+
+test('readiness fails only when nothing is usable and names each engine', () => {
+  const engines = [{ id: 'whisper', kind: 'whisper' }, { id: 'sv', kind: 'sensevoice' }]
+  const state = readinessFor(engines, { whisper: false, sensevoice: false })
+  assert.equal(state.phase, 'failed')
+  assert.match(state.message, /whisper:不可用/)
+  assert.match(state.message, /sv:不可用/)
+})
+
+test('engineStatus marks openai engines available without an installed native module', () => {
+  assert.deepEqual(engineStatus([{ id: 'cloud', kind: 'openai' }], {}), [
+    { id: 'cloud', kind: 'openai', available: true },
+  ])
 })
