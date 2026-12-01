@@ -92,11 +92,35 @@ test('resolveLlmRoute prefers explicit config and falls back to the agent defaul
   const { resolveLlmRoute } = await import('../lib/index.js')
   assert.deepEqual(resolveLlmRoute({ fusion: { provider: 'p', model: 'm' } }, {}), { provider: 'p', model: 'm', source: 'config' })
   assert.deepEqual(
-    resolveLlmRoute({ fusion: { provider: '', model: '' } }, { agentDefaultModel: { selection: () => ({ provider: 'deepseek', model: 'deepseek-chat', reasoningEffort: 'low' }) } }),
+    // 服务暴露的方法是 currentSelection()
+    resolveLlmRoute({ fusion: { provider: '', model: '' } }, { agentDefaultModel: { currentSelection: () => ({ provider: 'deepseek', model: 'deepseek-chat', reasoningEffort: 'low' }) } }),
     { provider: 'deepseek', model: 'deepseek-chat', reasoningEffort: 'low', source: 'agent-default' },
   )
   // 空配置 + 没有默认模型：明确返回 null，由调用方回退 weighted-best
   assert.equal(resolveLlmRoute({ fusion: { provider: '', model: '' } }, {}), null)
   // 只有一半配置也算不可用，避免 prepareCall 收到残缺路由
   assert.equal(resolveLlmRoute({ fusion: { provider: 'only-provider', model: '' } }, {}), null)
+})
+
+test('normalizeGlossary accepts arrays and delimited strings', async () => {
+  const { normalizeGlossary } = await import('../lib/index.js')
+  assert.deepEqual(normalizeGlossary(['TTL', 'ttl', ' ']), ['TTL', 'ttl'])
+  assert.deepEqual(normalizeGlossary('TTL、gRPC，kubectl  stacktrace'), ['TTL', 'gRPC', 'kubectl', 'stacktrace'])
+  assert.deepEqual(normalizeGlossary(undefined), [])
+})
+
+test('fusion prompt carries the glossary only when one is configured', async () => {
+  const { buildFusionPrompt } = await import('../lib/fusion.js')
+  const hypotheses = [{ engine: 'a', confidence: 0.5, text: '把TTL改成60秒' }, { engine: 'b', confidence: 0.5, text: '把DTL改成60秒' }]
+  assert.ok(!buildFusionPrompt(hypotheses).includes('术语白名单'))
+  const withGlossary = buildFusionPrompt(hypotheses, ['TTL', 'gRPC'])
+  assert.match(withGlossary, /术语白名单/)
+  assert.match(withGlossary, /TTL、gRPC/)
+})
+
+test('readiness still ready with one engine and a glossary config', async () => {
+  const { normalizeConfig, readinessFor } = await import('../lib/index.js')
+  const config = normalizeConfig({ engines: [{ id: 'w', kind: 'whisper' }], fusion: { glossary: 'TTL' } })
+  assert.deepEqual(config.fusion.glossary, ['TTL'])
+  assert.deepEqual(readinessFor(config.engines, { whisper: true }), { phase: 'ready' })
 })
