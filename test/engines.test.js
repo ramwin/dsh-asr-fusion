@@ -84,3 +84,47 @@ test('normalizeConfig keeps an empty engine list empty so discovery can run', ()
   assert.deepEqual(normalizeConfig({}).engines, [])
   assert.deepEqual(normalizeConfig(undefined).engines, [])
 })
+
+test('mimo engine posts an OpenAI-compatible chat body with the audio data URI', async () => {
+  const { createRuntime } = await import('../lib/engines.js')
+  const runtime = createRuntime()
+  const original = globalThis.fetch
+  let captured = null
+  globalThis.fetch = async (url, init) => {
+    captured = { url, init, body: JSON.parse(init.body) }
+    return new Response(JSON.stringify({ choices: [{ message: { content: '把 TTL 改成 60 秒。' } }] }), { status: 200 })
+  }
+  try {
+    const wav = makeWav({ seconds: 0.5 })
+    const result = await runtime.run({ id: 'mimo', kind: 'mimo', model: 'mimo-v2.5-asr', apiKey: 'test-key' }, wav, 'zh')
+    assert.equal(result.text, '把 TTL 改成 60 秒。')
+    assert.equal(captured.url, 'https://api.xiaomimimo.com/v1/chat/completions')
+    assert.equal(captured.init.headers.Authorization, 'Bearer test-key')
+    assert.equal(captured.body.model, 'mimo-v2.5-asr')
+    assert.equal(captured.body.asr_options.language, 'zh')
+    const content = captured.body.messages[0].content[0]
+    assert.equal(content.type, 'input_audio')
+    assert.match(content.input_audio.data, /^data:audio\/wav;base64,/)
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
+test('mimo engine requires an api key and maps unknown languages to auto', async () => {
+  const { createRuntime } = await import('../lib/engines.js')
+  const runtime = createRuntime()
+  const wav = makeWav({ seconds: 0.2 })
+  await assert.rejects(() => runtime.run({ id: 'mimo', kind: 'mimo' }, wav, 'zh'), /apiKey/)
+  const original = globalThis.fetch
+  let captured = null
+  globalThis.fetch = async (_url, init) => {
+    captured = JSON.parse(init.body)
+    return new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }), { status: 200 })
+  }
+  try {
+    await runtime.run({ id: 'mimo', kind: 'mimo', apiKey: 'k' }, wav, 'yue')
+    assert.equal(captured.asr_options.language, 'auto')
+  } finally {
+    globalThis.fetch = original
+  }
+})

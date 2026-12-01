@@ -68,7 +68,8 @@ voice-input bundle 准备的 SenseVoice ONNX 模型。要用别的组合，在 p
 ```
 
 引擎 `kind` 支持 `whisper`（本地 whisper.cpp）、`sensevoice`（本地 sherpa-onnx）、
-`openai`（任意 OpenAI 兼容的 `/audio/transcriptions` 端点）。`openai` 可以出现多次，
+`openai`（任意 OpenAI 兼容的 `/audio/transcriptions` 端点）、`mimo`（小米 MiMo ASR，
+`mimo-v2.5-asr`，按音频时长计费，需要 `apiKey` 或环境变量 `MIMO_API_KEY`）。`openai` 可以出现多次，
 于是「三个以上引擎」也就是配置里多写几行。
 
 ## 依赖
@@ -80,6 +81,7 @@ voice-input bundle 准备的 SenseVoice ONNX 模型。要用别的组合，在 p
 | `whisper` | `@fugood/whisper.node` | 通常随 dsh-ears 一起装进 profile |
 | `sensevoice` | `sherpa-onnx-node` | 通常随官方 voice-input bundle 装进 dsh 安装目录 |
 | `openai` | 无（用内置 fetch） | 只需要端点和 key |
+| `mimo` | 无（用内置 fetch） | 小米 MiMo ASR，`apiKey` 或 `MIMO_API_KEY`；音频以 base64 上传云端 |
 
 包在 profile 或用户目录找到就可用，找不到该引擎自动记为不可用。**只剩一个可用引擎时照常工作**（融合退化为单引擎直出，`strategy=single-engine`）；只有一个都不可用才报准备失败，并写明每个引擎的状态。
 
