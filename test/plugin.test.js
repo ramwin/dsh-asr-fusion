@@ -150,3 +150,15 @@ test('readDshCredential reads a ref from a flat refs block', async () => {
     fs.rmSync(home, { recursive: true, force: true })
   }
 })
+
+test('extraEngines are appended after discovery and keep cloud engines simple', async () => {
+  const { normalizeConfig } = await import('../lib/index.js')
+  const config = normalizeConfig({
+    extraEngines: [{ kind: 'mimo', model: 'mimo-v2.5-asr', apiKey: 'k', weight: 1.2 }],
+  })
+  assert.equal(config.engines.length, 0)          // 不写 engines 仍然走自动发现
+  assert.equal(config.extraEngines.length, 1)
+  assert.equal(config.extraEngines[0].id, 'extra-1')
+  assert.equal(config.extraEngines[0].weight, 1.2)
+  assert.equal(config.extraEngines[0].apiKey, 'k')
+})
