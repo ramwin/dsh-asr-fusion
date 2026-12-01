@@ -148,3 +148,18 @@ test('fusionPlan skips the model when engines already agree', () => {
   // 配置成纯启发式时不调模型
   assert.equal(fusionPlan({ hypothesisCount: 2, agreement: 0.5, configured: 'weighted-best', skipWhenAgreementAtLeast: 0.9 }), 'weighted-best')
 })
+
+test('pickWeightedBest breaks ties by glossary hits instead of taking the first engine', async () => {
+  const { pickWeightedBest, scoreHypotheses } = await import('../lib/fusion.js')
+  // 两个引擎互相矛盾（置信度都会是 0），其中一个命中了白名单术语
+  const { hypotheses } = scoreHypotheses([
+    { engine: 'whisper', text: '法律是在地上的家人' },
+    { engine: 'sensevoice', text: '把Redis的TTL改成60秒' },
+  ], [1, 1])
+  // 两边互相矛盾 → 置信度极低且完全相同（不一定是精确 0，因为归一化后还共享个别字符）
+  assert.ok(hypotheses[0].confidence < 0.2)
+  assert.equal(hypotheses[0].confidence, hypotheses[1].confidence)
+  assert.equal(pickWeightedBest(hypotheses, ['Redis', 'TTL']).engine, 'sensevoice')
+  // 没有白名单时退回原来的顺序（第一个）
+  assert.equal(pickWeightedBest(hypotheses).engine, 'whisper')
+})
