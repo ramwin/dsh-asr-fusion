@@ -124,3 +124,29 @@ test('readiness still ready with one engine and a glossary config', async () => 
   assert.deepEqual(config.fusion.glossary, ['TTL'])
   assert.deepEqual(readinessFor(config.engines, { whisper: true }), { phase: 'ready' })
 })
+
+test('readDshCredential reads a ref from a flat refs block', async () => {
+  const fs = await import('node:fs')
+  const os = await import('node:os')
+  const path = await import('node:path')
+  const { readDshCredential } = await import('../lib/credentials.js')
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'asr-cred-'))
+  try {
+    fs.mkdirSync(path.join(home, '.dsh'))
+    fs.writeFileSync(path.join(home, '.dsh', '.credentials.yaml'), [
+      'records:',
+      '  something: 1',
+      'refs:',
+      '  DEEPSEEK_API_KEY: sk-test-123',
+      '  OTHER: "quoted"',
+      'version: 1',
+    ].join('\n'))
+    assert.equal(readDshCredential('DEEPSEEK_API_KEY', home), 'sk-test-123')
+    assert.equal(readDshCredential('OTHER', home), 'quoted')
+    assert.equal(readDshCredential('MISSING', home), '')
+    // 文件不存在不能抛
+    assert.equal(readDshCredential('X', path.join(home, 'nope')), '')
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true })
+  }
+})

@@ -163,3 +163,15 @@ test('pickWeightedBest breaks ties by glossary hits instead of taking the first 
   // 没有白名单时退回原来的顺序（第一个）
   assert.equal(pickWeightedBest(hypotheses).engine, 'whisper')
 })
+
+test('language-mismatched hallucinations are not plausible candidates', async () => {
+  const { isPlausibleCandidate, cjkCount } = await import('../lib/fusion.js')
+  // 实测 whisper 在中文语音上会整句输出冰岛语
+  assert.equal(isPlausibleCandidate('Var vel þérsta titillega gæts hljós mig.', 'zh'), false)
+  assert.equal(isPlausibleCandidate('就是把TTL改成60秒', 'zh'), true)
+  assert.equal(isPlausibleCandidate('   ', 'zh'), false)
+  // 英文语音不套用这条规则
+  assert.equal(isPlausibleCandidate('set the TTL to 60 seconds', 'en'), true)
+  assert.equal(isPlausibleCandidate('set the TTL to 60 seconds', 'auto'), true)
+  assert.equal(cjkCount('ab中文cd'), 2)
+})
