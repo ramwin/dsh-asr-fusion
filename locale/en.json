@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Fused speech recognition",
+    "description": "Runs two or more speech-recognition engines on the same recording and merges them into one transcript with a per-engine confidence and an overall agreement score.",
+    "detail": "docs/DETAIL.md"
+  }
+}

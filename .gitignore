@@ -1,0 +1,7 @@
+node_modules/
+*.log
+.DS_Store
+
+# 全局 gitignore 排除了 lib/，这个包的运行时代码就在 lib/，必须显式放行
+!lib/
+!lib/**
