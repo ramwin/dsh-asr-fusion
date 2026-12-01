@@ -5,6 +5,7 @@ import {
   buildRecord,
   fusedConfidence,
   parseFusionResponse,
+  fusionPlan,
   pickWeightedBest,
   scoreHypotheses,
 } from '../lib/fusion.js'
@@ -132,4 +133,18 @@ test('buildRecord stamps the schema id and keeps the three layers', () => {
   assert.equal(record.schema, 'dsh.asr-fusion/1')
   assert.equal(record.id, 'abc')
   assert.ok(record.input && record.engines && record.hypotheses && record.fusion)
+})
+
+test('fusionPlan skips the model when engines already agree', () => {
+  const base = { configured: 'llm-merge', skipWhenAgreementAtLeast: 0.9 }
+  assert.equal(fusionPlan({ ...base, hypothesisCount: 2, agreement: 1 }), 'consensus')
+  assert.equal(fusionPlan({ ...base, hypothesisCount: 2, agreement: 0.9 }), 'consensus')
+  // 分歧明显时才值得花一次模型调用
+  assert.equal(fusionPlan({ ...base, hypothesisCount: 2, agreement: 0.58 }), 'llm-merge')
+  assert.equal(fusionPlan({ ...base, hypothesisCount: 1, agreement: 1 }), 'single-engine')
+  assert.equal(fusionPlan({ ...base, hypothesisCount: 0, agreement: 0 }), 'none')
+  // 关掉共识短路（阈值 0）就要走模型
+  assert.equal(fusionPlan({ hypothesisCount: 2, agreement: 1, configured: 'llm-merge', skipWhenAgreementAtLeast: 0 }), 'llm-merge')
+  // 配置成纯启发式时不调模型
+  assert.equal(fusionPlan({ hypothesisCount: 2, agreement: 0.5, configured: 'weighted-best', skipWhenAgreementAtLeast: 0.9 }), 'weighted-best')
 })
