@@ -87,3 +87,16 @@ test('engineStatus marks openai engines available without an installed native mo
     { id: 'cloud', kind: 'openai', available: true },
   ])
 })
+
+test('resolveLlmRoute prefers explicit config and falls back to the agent default', async () => {
+  const { resolveLlmRoute } = await import('../lib/index.js')
+  assert.deepEqual(resolveLlmRoute({ fusion: { provider: 'p', model: 'm' } }, {}), { provider: 'p', model: 'm', source: 'config' })
+  assert.deepEqual(
+    resolveLlmRoute({ fusion: { provider: '', model: '' } }, { agentDefaultModel: { selection: () => ({ provider: 'deepseek', model: 'deepseek-chat', reasoningEffort: 'low' }) } }),
+    { provider: 'deepseek', model: 'deepseek-chat', reasoningEffort: 'low', source: 'agent-default' },
+  )
+  // 空配置 + 没有默认模型：明确返回 null，由调用方回退 weighted-best
+  assert.equal(resolveLlmRoute({ fusion: { provider: '', model: '' } }, {}), null)
+  // 只有一半配置也算不可用，避免 prepareCall 收到残缺路由
+  assert.equal(resolveLlmRoute({ fusion: { provider: 'only-provider', model: '' } }, {}), null)
+})

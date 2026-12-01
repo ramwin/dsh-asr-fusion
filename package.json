@@ -1,6 +1,6 @@
 {
   "name": "dsh-asr-fusion",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Multi-engine speech recognition fusion for DeepSeek Harness: run two or more ASR engines on one recording and merge them into one transcript with a calibrated confidence",
   "type": "module",
   "main": "lib/index.js",
